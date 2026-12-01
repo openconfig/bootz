@@ -52,6 +52,11 @@ type ValidateOptions struct {
 	// trusting the owner certificate (RFC 8572 Section 5.4). When false (the
 	// default), Validate fails closed if domain-cert-revocation-checks is true.
 	AllowDomainCertRevocationChecks bool
+	// SkipTimeValidation disables checking created-on and expires-on against
+	// Now, while still validating timestamp syntax and expires-on > created-on.
+	// This supports devices without a reliable clock during early bootstrap
+	// (RFC 8572 Section 5.4; see also RFC 8366 Section 7.1).
+	SkipTimeValidation bool
 }
 
 // OwnershipVoucher defines the ownership voucher. See https://www.rfc-editor.org/rfc/rfc8366.html.
@@ -103,7 +108,7 @@ func (ov *OwnershipVoucher) Validate(opts ValidateOptions) error {
 		return fmt.Errorf("ownership voucher is nil")
 	}
 	now := opts.Now
-	if now.IsZero() {
+	if !opts.SkipTimeValidation && now.IsZero() {
 		now = time.Now()
 	}
 
@@ -121,7 +126,7 @@ func (ov *OwnershipVoucher) Validate(opts ValidateOptions) error {
 	if err != nil {
 		return fmt.Errorf("invalid ownership voucher created-on %q: %w", ov.OV.CreatedOn, err)
 	}
-	if now.Before(createdOn) {
+	if !opts.SkipTimeValidation && now.Before(createdOn) {
 		return fmt.Errorf("ownership voucher created-on %s is in the future (now: %s)", createdOn.UTC().Format(time.RFC3339), now.UTC().Format(time.RFC3339))
 	}
 
@@ -133,7 +138,7 @@ func (ov *OwnershipVoucher) Validate(opts ValidateOptions) error {
 		if !expiresOn.After(createdOn) {
 			return fmt.Errorf("ownership voucher expires-on %s is not after created-on %s", expiresOn.UTC().Format(time.RFC3339), createdOn.UTC().Format(time.RFC3339))
 		}
-		if !now.Before(expiresOn) {
+		if !opts.SkipTimeValidation && !now.Before(expiresOn) {
 			return fmt.Errorf("ownership voucher expired on %s (now: %s)", expiresOn.UTC().Format(time.RFC3339), now.UTC().Format(time.RFC3339))
 		}
 	}

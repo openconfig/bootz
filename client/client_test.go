@@ -100,16 +100,16 @@ func TestValidateArtifacts(t *testing.T) {
 		{
 			name: "expired voucher",
 			mutate: func(ov *ownershipvoucher.OVInner) {
-				ov.CreatedOn = "2019-01-01T00:00:00Z"
-				ov.ExpiresOn = "2020-01-01T00:00:00Z"
+				ov.CreatedOn = now.Add(-48 * time.Hour).Format(time.RFC3339)
+				ov.ExpiresOn = now.Add(-24 * time.Hour).Format(time.RFC3339)
 			},
 			wantErr: "expired",
 		},
 		{
 			name: "post-dated voucher",
 			mutate: func(ov *ownershipvoucher.OVInner) {
-				ov.CreatedOn = "2099-12-31T23:59:59Z"
-				ov.ExpiresOn = "2100-12-31T23:59:59Z"
+				ov.CreatedOn = now.Add(24 * time.Hour).Format(time.RFC3339)
+				ov.ExpiresOn = now.Add(48 * time.Hour).Format(time.RFC3339)
 			},
 			wantErr: "in the future",
 		},

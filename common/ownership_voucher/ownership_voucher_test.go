@@ -325,6 +325,46 @@ func TestValidate(t *testing.T) {
 				AllowDomainCertRevocationChecks: true,
 			},
 		},
+		{
+			name: "skip time validation allows past expires-on",
+			ov: func() *OwnershipVoucher {
+				ov := validOV()
+				ov.OV.CreatedOn = now.Add(-2 * time.Hour).Format(time.RFC3339)
+				ov.OV.ExpiresOn = now.Add(-time.Hour).Format(time.RFC3339)
+				return ov
+			},
+			opts: ValidateOptions{
+				Now:                now,
+				SkipTimeValidation: true,
+			},
+		},
+		{
+			name: "skip time validation allows future created-on",
+			ov: func() *OwnershipVoucher {
+				ov := validOV()
+				ov.OV.CreatedOn = now.Add(time.Hour).Format(time.RFC3339)
+				ov.OV.ExpiresOn = now.Add(2 * time.Hour).Format(time.RFC3339)
+				return ov
+			},
+			opts: ValidateOptions{
+				Now:                now,
+				SkipTimeValidation: true,
+			},
+		},
+		{
+			name: "skip time validation still rejects expires-on before created-on",
+			ov: func() *OwnershipVoucher {
+				ov := validOV()
+				ov.OV.CreatedOn = now.Add(2 * time.Hour).Format(time.RFC3339)
+				ov.OV.ExpiresOn = now.Add(time.Hour).Format(time.RFC3339)
+				return ov
+			},
+			opts: ValidateOptions{
+				Now:                now,
+				SkipTimeValidation: true,
+			},
+			wantErr: "not after created-on",
+		},
 	}
 
 	for _, tc := range tests {
