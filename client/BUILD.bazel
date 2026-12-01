@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-load("@io_bazel_rules_go//go:def.bzl", "go_binary", "go_library")
+load("@io_bazel_rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
 
 go_library(
     name = "client_lib",
@@ -38,4 +38,16 @@ go_binary(
     name = "client",
     embed = [":client_lib"],
     visibility = ["//visibility:public"],
+)
+
+go_test(
+    name = "client_test",
+    srcs = ["client_test.go"],
+    embed = [":client_lib"],
+    deps = [
+        "//common/owner_certificate",
+        "//common/ownership_voucher",
+        "//common/signature",
+        "@org_mozilla_go_pkcs7//:pkcs7",
+    ],
 )
