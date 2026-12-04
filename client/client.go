@@ -77,10 +77,11 @@ func validateChassis(chassis *cpb.Chassis) {
 
 // validateArtifacts checks the Ownership Voucher, Owner Certificate, and Bootstrap Data Signature.
 // Specifically, it:
-// - Checks that the OV is signed by the manufacturer.
-// - Checks that the serial number in the OV matches the one in the original request.
-// - Verifies that the Owner Certificate is in the chain of signers of the Pinned Domain Cert.
-// - Verifies the signature over the bootstrap data.
+//   - Checks that the OV is signed by the manufacturer.
+//   - Validates the OV's RFC 8366 fields (serial number, created-on, expires-on, assertion,
+//     pinned-domain-cert, and domain-cert-revocation-checks).
+//   - Verifies that the Owner Certificate is in the chain of signers of the Pinned Domain Cert.
+//   - Verifies the signature over the bootstrap data.
 func validateArtifacts(serialNumber string, ov, oc, data []byte, sigString string) error {
 	// Normally, clients should unmarshal the OV CMS struct and verify that it has been signed by a trusted CA.
 	// E.g.:
@@ -94,11 +95,14 @@ func validateArtifacts(serialNumber string, ov, oc, data []byte, sigString strin
 	}
 	log.Infof("Validated ownership voucher signed by vendor")
 
-	// Validate the serial number for this OV
-	if parsedOV.OV.SerialNumber != serialNumber {
-		return fmt.Errorf("serial number from OV does not match request")
+	// Validate RFC 8366 / RFC 8572 semantic fields on the OV before trusting its PDC.
+	if err := parsedOV.Validate(ownershipvoucher.ValidateOptions{
+		ExpectedSerialNumber: serialNumber,
+		AllowedAssertions:    []string{ownershipvoucher.AssertionVerified},
+	}); err != nil {
+		return fmt.Errorf("invalid ownership voucher: %w", err)
 	}
-	log.Infof("Validated serial number: %q", serialNumber)
+	log.Infof("Validated ownership voucher fields for serial number: %q", serialNumber)
 
 	// Create a new pool with this PDC.
 	log.Infof("Creating a new pool with the PDC")
